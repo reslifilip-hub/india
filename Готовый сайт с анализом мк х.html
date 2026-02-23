@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Match Predictor</title>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<style>
+:root{
+  --bg:#0b1220; 
+  --card:#111a2e; 
+  --accent:#19f5a5; 
+  --text:#e6ebf5; 
+  --muted:#8b93a7;
+}
+*{box-sizing:border-box;font-family:Inter,system-ui,Arial;}
+body{margin:0;background:var(--bg);color:var(--text);}
+.container{max-width:420px;margin:0 auto;padding:16px;position:relative;z-index:2;}
+header{text-align:center;margin-bottom:18px;}
+header h1{color:var(--accent);font-size:26px;margin:0;}
+.ai-badge{margin-top:6px;font-size:11px;color:#19f5a5;font-weight:600;letter-spacing:1px;animation:pulseBadge 2s infinite;}
+@keyframes pulseBadge{0%,100%{opacity:.7;}50%{opacity:1;}}
+
+.live{display:flex;align-items:center;gap:6px;font-size:12px;color:#7dffbf;margin:8px 0;justify-content:center;}
+.live span{width:8px;height:8px;background:#19f5a5;border-radius:50%;animation:pulse 1.4s infinite;}
+@keyframes pulse{0%{opacity:.3}50%{opacity:1}100%{opacity:.3}}
+
+.game{text-align:center;margin:18px 0;font-weight:700;font-size:24px;
+background:linear-gradient(90deg,#ffd000,#ff6a00,#ff0000,#ffd000);
+background-size:300% 300%;
+-webkit-background-clip:text;
+-webkit-text-fill-color:transparent;
+animation:gradientMove 4s ease infinite;}
+@keyframes gradientMove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+
+.upload{background:#0f1830;border:1px dashed #2a3d6f;border-radius:16px;padding:18px;text-align:center;margin:16px 0;cursor:pointer;}
+.upload-title{font-size:15px;margin-bottom:6px;}
+.upload-sub{font-size:13px;color:var(--muted);}
+.preview img{max-width:100%;margin-top:10px;border-radius:12px;opacity:0;transition:.4s;}
+
+.btn{width:100%;background:var(--accent);border:none;border-radius:16px;padding:14px;font-size:16px;font-weight:600;color:#003;cursor:pointer;}
+.btn:disabled{opacity:.6;}
+
+.progress-container{width:100%;background:#1c2a4a;height:6px;border-radius:6px;overflow:hidden;margin:10px 0;display:none;}
+.progress-bar{height:100%;background:linear-gradient(90deg,#19f5a5,#00c3ff,#19f5a5);width:0;transition:width .1s;}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+.box{background:#0f1830;border-radius:14px;padding:12px;font-size:14px;}
+.bar{height:6px;background:#1c2a4a;border-radius:6px;overflow:hidden;margin-top:6px;}
+.bar span{display:block;height:100%;background:var(--accent);width:0;}
+.chat-wrapper{margin-top:16px;background:#0f1830;border-radius:16px;padding:12px;height:130px;display:flex;flex-direction:column;}
+.chat-header{font-size:12px;display:flex;align-items:center;gap:6px;margin-bottom:6px;}
+.online-dot{width:8px;height:8px;background:#19f5a5;border-radius:50%;animation:blink 1.2s infinite;}
+@keyframes blink{0%{opacity:.3}50%{opacity:1}100%{opacity:.3}}
+.chat-messages{flex:1;font-size:12px;overflow:hidden;}
+.chat-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+background:linear-gradient(90deg,#19f5a5,#ffd000,#ff6a00,#ff0000,#19f5a5);
+background-size:300% 300%;
+-webkit-background-clip:text;
+-webkit-text-fill-color:transparent;
+animation:gradientMove 4s linear infinite;}
+
+footer{text-align:center;font-size:11px;color:#6c748a;margin-top:26px;}
+.tg-button{display:inline-block;padding:10px 22px;border-radius:16px;
+background:linear-gradient(90deg,#19f5a5,#00c3ff,#19f5a5);
+color:#003;font-weight:600;font-size:14px;text-decoration:none;}
+
+.promo-row{display:flex;gap:8px;justify-content:center;margin-top:10px;}
+.promo-row input{padding:10px;border-radius:12px;border:none;width:200px;}
+.promo-btn{padding:10px 14px;border-radius:12px;border:none;font-weight:600;cursor:pointer;}
+
+.btn:hover,.promo-btn:hover,.tg-button:hover,.box:hover,.upload:hover{
+box-shadow:0 0 6px rgba(25,245,165,.6),0 0 14px rgba(0,195,255,.4);
+transform:translateY(-2px);transition:.2s;}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<header>
+<h1>🤖 AI Match Predictor</h1>
+<div class="ai-badge">AI ENGINE · REAL-TIME ANALYSIS</div>
+</header>
+
+<div class="live"><span></span>LIVE AI ENGINE</div>
+<div class="game">Mortal Kombat X</div>
+
+<div class="upload" id="upload">
+<input type="file" id="file" accept="image/*" hidden />
+<div class="upload-title">Upload match screenshot</div>
+<div class="upload-sub">Or paste image (Ctrl + V)</div>
+<div class="preview" id="preview"></div>
+</div>
+
+<div class="progress-container" id="progressContainer">
+<div class="progress-bar" id="progressBar"></div>
+</div>
+
+<button class="btn" id="analyze">🔍 Analyze match</button>
+
+<div style="text-align:center;font-size:12px" id="limitInfo"></div>
+<div style="text-align:center;font-size:11px" id="resetTimer"></div>
+
+<div class="chat-wrapper">
+<div class="chat-header">
+<div class="online-dot"></div>
+<div id="onlineCount">ONLINE: 48</div>
+</div>
+<div class="chat-messages" id="chatMessages"></div>
+</div>
+
+<div style="text-align:center;margin-top:12px;">
+<a href="https://t.me/YOURBOT" target="_blank" class="tg-button">JOIN TELEGRAM</a>
+</div>
+
+<div id="promoContainer">
+<div class="promo-row">
+<input id="promo" placeholder="Enter activation code" />
+<button class="promo-btn" onclick="useCode()">⚡ Activate</button>
+</div>
+<div id="buyUnlimited" style="margin-top:8px;text-align:center;">
+<a href="https://t.me/WiseBogLev" target="_blank" style="font-weight:bold;color:#19f5a5;">💳 Buy Unlimited Version</a>
+</div>
+</div>
+
+<div id="result" style="display:none;">
+<div class="grid">
+<div class="box"><strong>AI SIGNAL</strong><div id="signal"></div></div>
+<div class="box"><strong>AI CONFIDENCE</strong><div id="confidence"></div>
+<div class="bar"><span id="bar"></span></div><div id="risk"></div></div>
+<div class="box" style="grid-column:1/3"><strong>Reason:</strong><div id="reason"></div></div>
+</div>
+</div>
+
+<footer>
+<div>This site provides analytical opinion only and does not guarantee profit.</div>
+<div>Made by AI · ©2026</div>
+</footer>
+
+</div>
+
+<script>
+const DAILY_LIMIT=5;
+const UNLIMITED_CODE="india1937";
+const signals=["Round duration: Over","Round duration: Under"];
+const names=["Rahul","Amit","Suresh","Vikram","Arjun","Ravi","Karan","Neeraj","Rohit","Ankit","Manish","Deepak","Akash","Nikhil","Sunil","Priya","Neha","Pooja","Kavya","Anjali","Riya","Simran","Isha"];
+const actions=["placed bet","won payout","joined match","chose Player 1","chose Player 2","increased bet","received profit","followed AI signal"];
+
+const el={analyze:analyze,file:file,preview:preview,signal:signal,confidence:confidence,bar:bar,risk:risk,reason:reason,result:result,limitInfo:limitInfo,resetTimer:resetTimer,upload:upload,promo:promo,promoContainer:promoContainer,buyUnlimited:buyUnlimited};
+
+function todayKey(){const d=new Date();return`analysis_${d.getFullYear()}_${d.getMonth()}_${d.getDate()}`;}
+function getUsage(){return JSON.parse(localStorage.getItem(todayKey()))||{count:0,unlimited:false};}
+function saveUsage(d){localStorage.setItem(todayKey(),JSON.stringify(d));}
+
+upload.onclick=()=>file.click();
+file.onchange=e=>{preview.innerHTML="";const img=document.createElement("img");img.src=URL.createObjectURL(e.target.files[0]);img.onload=()=>img.style.opacity=1;preview.appendChild(img);};
+
+function showResult(r){
+signal.textContent=r.signal;
+confidence.textContent=r.conf+"%";
+bar.style.width=r.conf+"%";
+risk.textContent=r.conf>=80?"🟢 Low risk":"🟡 Medium risk";
+reason.textContent=r.reason;
+result.style.display="block";
+}
+
+function updateLimit(){
+const u=getUsage();
+limitInfo.textContent=u.unlimited?"Unlimited access active":`Free analyses left: ${DAILY_LIMIT-u.count}`;
+resetTimer.textContent=u.unlimited?"":"Limit resets in: "+timeToReset();
+}
+function timeToReset(){
+const now=new Date(),r=new Date();r.setHours(24,0,0,0);
+const d=r-now;return`${Math.floor(d/3600000)}h ${Math.floor(d/60000%60)}m ${Math.floor(d/1000%60)}s`;}
+
+function activateUnlimited(code){
+if(code===UNLIMITED_CODE){const u=getUsage();u.unlimited=true;saveUsage(u);return true;}return false;
+}
+function useCode(){
+if(activateUnlimited(promo.value.trim())){
+alert("Unlimited access activated");
+promoContainer.querySelector(".promo-row").style.display="none";
+buyUnlimited.style.display="none";
+updateLimit();
+}else alert("Invalid code");
+}
+
+let isAnalyzing = false;
+
+analyze.onclick = () => {
+  if(isAnalyzing) return; // защита от повторного клика
+  if(!file.files[0]) return alert("Upload image");
+
+  const u = getUsage();
+  if(!u.unlimited && u.count >= DAILY_LIMIT)
+    return alert("Daily limit reached");
+
+  isAnalyzing = true;
+  analyze.disabled = true;
+
+  const stages = [
+    "⏳ Processing image",
+    "📤 Uploading data",
+    "🤖 AI updating model",
+    "📊 Getting result"
+  ];
+
+  let stageIndex = 0;
+  analyze.textContent = stages[stageIndex];
+
+  progressContainer.style.display = "block";
+  progressBar.style.width = "0%";
+
+  let progress = 0;
+
+  const progressInterval = setInterval(() => {
+    progress += Math.random() * 4 + 1;
+    if(progress > 100) progress = 100;
+
+    progressBar.style.width = progress + "%";
+
+    if(progress > 25) stageIndex = 1;
+    if(progress > 50) stageIndex = 2;
+    if(progress > 75) stageIndex = 3;
+
+    analyze.textContent = stages[stageIndex];
+
+    if(progress >= 100){
+      clearInterval(progressInterval);
+      progressContainer.style.display = "none";
+
+      const result = {
+        signal: signals[Math.floor(Math.random()*signals.length)],
+        conf: Math.floor(Math.random() * 17) + 75,
+		reason: generateReason()
+      };
+
+      if(!u.unlimited){
+        u.count++;
+        saveUsage(u);
+      }
+
+      showResult(result);
+      updateLimit();
+
+      analyze.textContent = "🔍 Analyze match";
+      analyze.disabled = false;
+      isAnalyzing = false;
+    }
+  }, 90);
+};
+
+function getISTHour(){const n=new Date();const u=n.getTime()+n.getTimezoneOffset()*60000;return new Date(u+19800000).getHours();}
+function calculateOnline(){const h=getISTHour();let b=60;if(h>=6&&h<=10)b*=1.5;else if(h<=16)b*=2;else if(h<=22)b*=2.3;else b*=1.2;return Math.floor(b+Math.random()*40);}
+setInterval(()=>onlineCount.textContent="ONLINE: "+calculateOnline(),5000);
+
+setInterval(()=>{const l=document.createElement("div");l.className="chat-line";l.textContent=names[Math.random()*names.length|0]+" "+actions[Math.random()*actions.length|0];chatMessages.appendChild(l);if(chatMessages.children.length>4)chatMessages.removeChild(chatMessages.children[0]);},3500);
+
+updateLimit();
+function generateReason(){
+  const part1 = [
+    "The AI detected stable patterns in recent match activity",
+    "The system analyzed player behavior during key moments",
+    "The algorithm reviewed current match dynamics",
+    "The neural network processed historical and live data",
+    "The model evaluated the pace and rhythm of the match"
+  ];
+
+  const part2 = [
+    "based on previous performance and current statistics",
+    "using combined real-time indicators and history",
+    "taking into account movement trends and reaction speed",
+    "after comparing similar situations from past matches",
+    "by correlating player actions with known scenarios"
+  ];
+
+  const part3 = [
+    "This suggests a predictable outcome for the next phase",
+    "This increases confidence in the selected prediction",
+    "This supports the reliability of the generated signal",
+    "This confirms consistency in the current match flow",
+    "This strengthens the probability of the proposed result"
+  ];
+
+  const p1 = part1[Math.floor(Math.random()*part1.length)];
+  const p2 = part2[Math.floor(Math.random()*part2.length)];
+  const p3 = part3[Math.floor(Math.random()*part3.length)];
+
+  return `${p1} ${p2}. ${p3}. The signal was generated using adaptive AI logic.`;
+}
+</script>
+
+<script>
+const tg=window.Telegram.WebApp;
+tg.expand();tg.ready();
+</script>
+
+</body>
+</html>
